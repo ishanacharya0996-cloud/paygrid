@@ -1,0 +1,162 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\paperw11900\paperh16840\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 <!DOCTYPE html>\
+<html lang="en">\
+<head>\
+<meta charset="UTF-8">\
+<meta name="viewport" content="width=device-width, initial-scale=1.0">\
+<title>PayGrid | Payroll Infrastructure</title>\
+\
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=boska@500,700&display=swap" rel="stylesheet">\
+\
+<style>\
+body \{ font-family: 'Satoshi', sans-serif; background:#fafafa; margin:0; \}\
+.container \{ max-width:1100px; margin:auto; padding:40px; \}\
+h1 \{ font-family:'Boska'; font-size:42px; \}\
+.card \{ background:white; padding:25px; border-radius:16px; margin-top:20px; box-shadow:0 10px 30px rgba(0,0,0,0.05);\}\
+input, select \{ width:100%; padding:12px; margin-top:10px; border-radius:10px; border:1px solid #ddd;\}\
+button \{ margin-top:20px; width:100%; padding:14px; background:black; color:white; border:none; border-radius:10px; cursor:pointer;\}\
+table \{ width:100%; margin-top:20px; border-collapse:collapse;\}\
+td \{ padding:10px; border-bottom:1px solid #eee;\}\
+.result \{ font-size:22px; font-weight:bold; margin-top:20px;\}\
+</style>\
+</head>\
+\
+<body>\
+\
+<div class="container">\
+\
+<h1>Run payroll like you run payments.</h1>\
+<p>PayGrid calculates salary, tax, and compliance instantly.</p>\
+\
+<div class="card">\
+\
+<label>Annual CTC</label>\
+<input type="number" id="ctc" value="1200000">\
+\
+<label>Bonus</label>\
+<input type="number" id="bonus" value="100000">\
+\
+<label>Tax Regime</label>\
+<select id="regime">\
+<option value="new">New</option>\
+<option value="old">Old</option>\
+</select>\
+\
+<label>Basic %</label>\
+<input type="number" id="basic" value="40">\
+\
+<label>State</label>\
+<select id="state">\
+<option>Maharashtra</option>\
+<option>Karnataka</option>\
+<option>Delhi</option>\
+</select>\
+\
+<button onclick="engine()">Calculate</button>\
+\
+<table id="table"></table>\
+\
+<div class="result" id="net"></div>\
+\
+</div>\
+\
+</div>\
+\
+<script>\
+\
+const currency = n => new Intl.NumberFormat('en-IN', \{\
+  style: 'currency', currency: 'INR', maximumFractionDigits: 0\
+\}).format(n);\
+\
+function engine() \{\
+\
+let ctc = +document.getElementById("ctc").value || 0;\
+let bonus = +document.getElementById("bonus").value || 0;\
+let regime = document.getElementById("regime").value;\
+let basicPct = (+document.getElementById("basic").value || 40) / 100;\
+let state = document.getElementById("state").value;\
+\
+let monthly = ctc / 12;\
+let gross = monthly + (bonus/12);\
+\
+let basic = monthly * basicPct;\
+let hra = basic * 0.4;\
+let special = monthly - basic - hra;\
+\
+// PF (\uc0\u8377 1800 cap)\
+let pf = Math.min(0.12 * basic, 1800);\
+\
+// ESI\
+let esi = gross <= 21000 ? 0.0075 * gross : 0;\
+\
+// PT (basic logic)\
+let pt = 0;\
+if(state === "Maharashtra" && gross > 10000) pt = 200;\
+if(state === "Karnataka" && gross > 15000) pt = 200;\
+\
+// TAX\
+let taxable = (ctc + bonus) - 50000;\
+let tax = 0;\
+\
+if(regime === "new") \{\
+\
+if(taxable <= 700000) tax = 0;\
+\
+else \{\
+if(taxable > 1500000) tax += (taxable - 1500000)*0.30;\
+if(taxable > 1200000) tax += (Math.min(taxable,1500000)-1200000)*0.20;\
+if(taxable > 900000) tax += (Math.min(taxable,1200000)-900000)*0.15;\
+if(taxable > 600000) tax += (Math.min(taxable,900000)-600000)*0.10;\
+if(taxable > 300000) tax += (Math.min(taxable,600000)-300000)*0.05;\
+\}\
+\
+\} else \{\
+\
+if(taxable <= 500000) tax = 0;\
+\
+else \{\
+if(taxable > 1000000) tax += (taxable - 1000000)*0.30;\
+if(taxable > 500000) tax += (Math.min(taxable,1000000)-500000)*0.20;\
+if(taxable > 250000) tax += (Math.min(taxable,500000)-250000)*0.05;\
+\}\
+\
+\}\
+\
+tax = tax * 1.04;\
+let tds = tax / 12;\
+\
+// Employer\
+let employerPf = 0.12 * basic;\
+let gratuity = 0.0481 * basic;\
+\
+let net = gross - (pf + esi + pt + tds);\
+let employerCost = gross + employerPf + gratuity;\
+\
+// OUTPUT\
+\
+document.getElementById("net").innerHTML =\
+"Net Take Home: " + currency(net);\
+\
+document.getElementById("table").innerHTML = `\
+<tr><td>Basic</td><td>$\{currency(basic)\}</td></tr>\
+<tr><td>HRA</td><td>$\{currency(hra)\}</td></tr>\
+<tr><td>Special</td><td>$\{currency(special)\}</td></tr>\
+<tr><td>PF</td><td>- $\{currency(pf)\}</td></tr>\
+<tr><td>ESI</td><td>- $\{currency(esi)\}</td></tr>\
+<tr><td>PT</td><td>- $\{currency(pt)\}</td></tr>\
+<tr><td>TDS</td><td>- $\{currency(tds)\}</td></tr>\
+<tr><td><b>Employer Cost</b></td><td>$\{currency(employerCost)\}</td></tr>\
+`;\
+\
+\}\
+\
+</script>\
+\
+</body>\
+</html>}
